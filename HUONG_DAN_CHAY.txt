@@ -1,0 +1,29 @@
+======================================================================
+  CYAN RACE — XE ĐUA THÔNG THÁI AI (CHẠY OFFLINE 100% TRÊN MÁY TÍNH)
+======================================================================
+
+1. CÁCH CHẠY SIÊU NHANH (KHÔNG CẦN CÀI ĐẶT GÌ THÊM):
+   - Giải nén toàn bộ thư mục này ra máy tính.
+   - Bấm đúp vào file:  RUN_GAME.bat
+   - Trình duyệt (Chrome / Edge) sẽ tự mở tại http://localhost:8090/
+   - Khi trình duyệt hỏi quyền Camera -> bấm "Cho phép (Allow)".
+   (Hoạt động trên mọi máy Windows 10/11, tự chạy bằng Python hoặc PowerShell có sẵn!)
+
+2. HAI CHẾ ĐỘ CHƠI + 3 MỨC ĐỘ (DỄ / BÌNH THƯỜNG / KHÓ):
+   - CHẾ ĐỘ 1 — ĐUA XE THÔNG THÁI (TRẢ LỜI CÂU HỎI):
+     + Cổng đáp án 3D đứng chờ trước xe cho học sinh đọc câu hỏi thoải mái.
+     + Giơ tay trái / 2 tay / tay phải (hoặc nghiêng người) để lái xe vào cổng.
+     + Giữ tư thế ~1.5 giây (hoặc bấm Space / nhấn lại cổng) để lao qua cổng!
+     + Có Rương Bí Ẩn Blooket (x2 điểm / Khiên / Hồi tim), chuỗi Streak & Boss cuối!
+   - CHẾ ĐỘ 2 — LÁI XE TỰ DO (KHÔNG CÂU HỎI — CỰC HỢP GIAN HÀNG TRẢI NGHIỆM):
+     + Đứng/ngồi trước cam là lái xe né Rào Cản Laser, ăn Xu Năng Lượng, nhặt Khiên / Nam Châm / Nitro Turbo!
+
+3. TẠO BỘ CÂU HỎI BẰNG AI (KIỂU WAYGROUND x GEMINI — KHÔNG CẦN API KEY):
+   - Bấm nút "Tạo Bộ Câu Hỏi AI (Prompt -> Gemini)" ở góc trên bên phải.
+   - Nhập chủ đề (hoặc chọn tab "Kèm File Tài Liệu" để tải PDF/Word/Ảnh lên Gemini).
+   - Bấm "Copy Prompt & Mở Gemini" -> Dán vào Gemini -> Copy kết quả JSON dán ngược lại vào game -> Tự nhận diện 9 dạng câu hỏi & đua ngay!
+
+4. PHÍM TẮT DỰ PHÒNG (KHI KHÔNG DÙNG CAMERA):
+   - Chuyển làn:  A / W / D   hoặc   Mũi tên Trái / Lên / Phải   hoặc   Phím 1 / 2 / 3 / 4
+   - Lao qua cổng ngay:  Space  hoặc  Enter
+======================================================================

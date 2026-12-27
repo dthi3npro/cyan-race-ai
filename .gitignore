@@ -1,0 +1,3 @@
+__pycache__/
+*.pyc
+vendor/mediapipe/pose_landmarker_full.task

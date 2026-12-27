@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cyan Race — Xe Đua Thông Thái AI</title>
+  <link rel="stylesheet" href="./css/styles.css?v=5" />
+</head>
+<body>
+  <div class="bg-aurora"></div>
+  <div class="bg-grid"></div>
+
+  <!-- Offscreen video element (kept rendered at 1px so Chromium never throttles webcam frames!) -->
+  <video id="webcam-video" playsinline muted style="position:fixed; left:-9999px; top:0; width:320px; height:240px; opacity:0.001; pointer-events:none;"></video>
+
+  <!-- ==================== SCREEN 1: LOBBY ==================== -->
+  <section id="screen-lobby" class="screen active">
+    <div class="lobby-wrap">
+      <header class="lobby-header">
+        <div class="brand-block">
+          <div class="brand-flame">🔥</div>
+          <div>
+            <div class="brand-title">CYAN RACE — XE ĐUA THÔNG THÁI AI</div>
+            <div class="brand-sub">Đua xe 3D điều khiển bằng cử chỉ Webcam 100% Offline • 2 chế độ: Đố Vui AI & Lái Xe Tự Do Né Vật Cản</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="btn-open-studio" class="btn btn-ai btn-lg">✨ Tạo Bộ Câu Hỏi AI (Prompt → Gemini)</button>
+        </div>
+      </header>
+
+      <!-- 2 Game Modes -->
+      <div class="game-mode-bar">
+        <button id="mode-btn-quiz" class="game-mode-card active">
+          <div class="game-mode-icon">🧠</div>
+          <div>
+            <strong>CHẾ ĐỘ 1: ĐUA XE THÔNG THÁI (TRẢ LỜI CÂU HỎI)</strong>
+            <span>Lái xe qua cổng đáp án A/B/C/D, Đúng/Sai, Rương Bí Ẩn Blooket & tạo đề AI bằng Gemini</span>
+          </div>
+        </button>
+        <button id="mode-btn-arcade" class="game-mode-card">
+          <div class="game-mode-icon">🏎️</div>
+          <div>
+            <strong>CHẾ ĐỘ 2: LÁI XE TỰ DO — NÉ CHƯỚNG NGẠI VẬT (KHÔNG CÂU HỎI)</strong>
+            <span>Chơi thuần giải trí cho gian hàng trải nghiệm: né rào cản, ăn xu năng lượng, hút nam châm & Nitro Turbo!</span>
+          </div>
+        </button>
+      </div>
+
+      <div class="lobby-grid">
+        <!-- Left: Deck Library (Quiz Mode) OR Arcade Preview (Free-Drive Mode) -->
+        <div class="panel">
+          <div id="quiz-panel-head" class="panel-head">
+            <div class="panel-title">📚 Chọn Bộ Câu Hỏi Đua Xe</div>
+            <div style="display:flex; gap:8px;">
+              <button id="btn-quick-import" class="btn btn-sm">📥 Nhập JSON nhanh</button>
+            </div>
+          </div>
+          <div id="deck-list" class="deck-list"></div>
+
+          <!-- Free-Drive Mode Info Panel -->
+          <div id="arcade-hero-panel" class="arcade-hero-panel">
+            <div>
+              <div style="font-size:22px; font-weight:900; color:#fff;">🏎️ ĐƯỜNG ĐUA TỰ DO — THANH HỎA TURBO</div>
+              <div style="font-size:13.5px; color:#94b3d4; margin-top:4px;">Không cần đọc câu hỏi — bước vào trước camera là đua ngay! Tốc độ tăng dần cực cuốn!</div>
+            </div>
+            <div class="arcade-features-grid">
+              <div class="arcade-feat">
+                <strong>🚧 Né Rào Cản Laser</strong>
+                Lái xe qua 3 làn đường bằng cử chỉ tay hoặc nghiêng người để tránh các chướng ngại vật đỏ.
+              </div>
+              <div class="arcade-feat">
+                <strong>💎 Ăn Xu & Tích Combo</strong>
+                Thu thập tinh thể năng lượng trên đường để nhân điểm liên tục (x1 → x2 → x3 → x4).
+              </div>
+              <div class="arcade-feat">
+                <strong>🛡️ Khiên • 🧲 Nam Châm • ⚡ Turbo</strong>
+                Ăn vật phẩm phát sáng để đỡ va chạm, hút xu tự động hoặc húc bay mọi rào cản!
+              </div>
+              <div class="arcade-feat">
+                <strong>🎥 Cực Hợp Gian Hàng Trải Nghiệm</strong>
+                Nhận diện siêu nhạy cho cả người ngồi gần máy tính trường lẫn đứng trước TV lớn!
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Settings + Leaderboard + Launch -->
+        <div class="right-col">
+          <div class="panel">
+            <div class="panel-title">⚙️ Cấu Hình Trận Đua</div>
+            <div class="settings-grid">
+              <div class="field full">
+                <label for="inp-player-name">Tên tay đua / Lớp / Đội</label>
+                <input id="inp-player-name" class="input" type="text" value="Tay Đua Thanh Hỏa" maxlength="28" />
+              </div>
+
+              <div class="field full">
+                <label>Mức độ chơi (tự chỉnh tốc độ, thời gian & số tim)</label>
+                <div class="diff-pills">
+                  <button type="button" class="diff-pill" data-diff="easy">🌱 Dễ</button>
+                  <button type="button" class="diff-pill active" data-diff="normal">⚡ Bình thường</button>
+                  <button type="button" class="diff-pill" data-diff="hard">🔥 Khó (x1.5)</button>
+                </div>
+                <div id="diff-summary" class="diff-summary">Bình thường: 20s/câu • 3 Tim • Cổng đứng chờ chọn thoải mái</div>
+              </div>
+
+              <div class="field">
+                <label for="sel-hearts">Số Tim (tùy chỉnh)</label>
+                <select id="sel-hearts" class="select">
+                  <option value="2">❤️❤️ 2 Tim (Thử thách)</option>
+                  <option value="3" selected>❤️❤️❤️ 3 Tim (Chuẩn)</option>
+                  <option value="5">❤️❤️❤️❤️❤️ 5 Tim (Dễ)</option>
+                  <option value="99">♾️ Không giới hạn</option>
+                </select>
+              </div>
+              <div class="field" id="field-quiz-speed">
+                <label for="sel-speed">Thời gian đọc câu hỏi</label>
+                <select id="sel-speed" class="select">
+                  <option value="auto" selected>✨ Theo độ khó (Dễ/Thường/Khó)</option>
+                  <option value="30">🧘 Siêu thong thả (30s)</option>
+                  <option value="20">🏁 Tiêu chuẩn (20s)</option>
+                  <option value="12">🔥 Nhanh (12s)</option>
+                  <option value="0">♾️ Không đếm ngược (chọn xong tự đi)</option>
+                </select>
+              </div>
+              <div class="field" id="field-arcade-speed" style="display:none;">
+                <label for="sel-arcade-speed">Tốc độ Lái Tự Do</label>
+                <select id="sel-arcade-speed" class="select">
+                  <option value="28">🌱 Dễ (Nhẹ nhàng)</option>
+                  <option value="36" selected>⚡ Bình thường</option>
+                  <option value="46">🔥 Khó (Siêu tốc)</option>
+                </select>
+              </div>
+              <label class="toggle-row field full" id="row-auto-lock">
+                <span>✋ Giữ cử chỉ ~1.5s tự chốt & lao qua cổng (kiểu Quizizz)</span>
+                <input id="chk-auto-lock" type="checkbox" checked />
+              </label>
+              <label class="toggle-row field full" id="row-chests">
+                <span>🎁 Rương Bí Ẩn Blooket (x2 điểm / Khiên / Hồi tim)</span>
+                <input id="chk-chests" type="checkbox" checked />
+              </label>
+              <label class="toggle-row field full">
+                <span>🔊 Hiệu ứng âm thanh Arcade</span>
+                <input id="chk-sound" type="checkbox" checked />
+              </label>
+            </div>
+            <button id="btn-goto-calibrate" class="btn btn-primary launch-cta">🏁 VÀO CĂN CHỈNH CAMERA & ĐUA</button>
+          </div>
+
+          <div class="panel" style="flex:1;">
+            <div class="panel-head">
+              <div id="lb-panel-title" class="panel-title">🏆 Bảng Xếp Hạng (Đố Vui)</div>
+              <button id="btn-clear-lb" class="btn btn-sm btn-danger">Xóa</button>
+            </div>
+            <div id="lobby-leaderboard" class="leaderboard-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 2: CAMERA CALIBRATION ==================== -->
+  <section id="screen-calibrate" class="screen">
+    <div class="cal-wrap">
+      <div class="cal-card">
+        <div class="cal-header">
+          <div>
+            <div class="cal-title">🎥 Lái Xe Bằng Cử Chỉ — Căn Chỉnh Camera AI</div>
+            <div id="cal-deck-label" style="font-size:13.5px; color:#7dd3fc; margin-top:3px;"></div>
+          </div>
+          <div style="font-size:12.5px; color:#34d399; font-weight:700;">AI Nhận Diện Bàn Tay + Tư Thế (WASM 100% Offline • Không chớp)</div>
+        </div>
+
+        <div class="cal-body">
+          <div>
+            <div class="cam-box">
+              <canvas id="cal-cam-canvas" width="640" height="480"></canvas>
+              <div class="cam-status-pill">
+                <span id="cal-status-dot" class="status-dot"></span>
+                <span id="cal-status-text">Đang khởi động webcam & model AI Pose Full...</span>
+              </div>
+            </div>
+            <div class="cam-controls">
+              <button id="btn-switch-cam" class="btn btn-sm">📷 Đổi camera</button>
+              <button id="btn-toggle-cam-vis" class="btn btn-sm">👁 Ẩn cam</button>
+              <button id="btn-swap-lr" class="btn btn-sm">⇄ Đảo trái / phải</button>
+              <button id="btn-recenter-lean" class="btn btn-sm" style="display:none;">🎯 Căn giữa lại</button>
+              <button id="btn-kbd-only" class="btn btn-sm">⌨️ Đua bằng phím</button>
+            </div>
+            <div class="sens-row">
+              <span>🎚️ Độ nhạy nhận diện:</span>
+              <span style="color:#34d399;">Siêu nhạy</span>
+              <input id="inp-sensitivity" type="range" min="0.7" max="1.25" step="0.05" value="0.95" />
+              <span style="color:#fbbf24;">Chặt</span>
+            </div>
+          </div>
+
+          <div class="gesture-guides">
+            <!-- Control Mode Toggle -->
+            <div class="mode-tabs">
+              <button id="ctrl-mode-arms" class="mode-tab active">🙌 Kiểu 1: Giơ / Giang Tay</button>
+              <button id="ctrl-mode-lean" class="mode-tab">🕺 Kiểu 2: Nghiêng Người / Vai</button>
+            </div>
+
+            <!-- Arms / Hands Guide -->
+            <div id="guide-arms" style="display:flex; flex-direction:column; gap:10px;">
+              <div class="gesture-item" data-pose="left_out">
+                <div class="gesture-icon" style="color:#0ea5e9;">✋</div>
+                <div class="gesture-meta">
+                  <strong>Giơ Bàn Tay bên TRÁI khung hình</strong>
+                  <span>Làn trái (A / ĐÚNG) — hiện khung xương tay xanh lá ngay lập tức!</span>
+                </div>
+              </div>
+              <div class="gesture-item" data-pose="both_up">
+                <div class="gesture-icon" style="color:#fbbf24;">🙌</div>
+                <div class="gesture-meta">
+                  <strong>Giơ HAI BÀN TAY (hoặc 1 tay ở giữa)</strong>
+                  <span>Làn giữa (B) — giữ 2 tay ~2 giây để tự động xuất phát!</span>
+                </div>
+              </div>
+              <div class="gesture-item" data-pose="right_out">
+                <div class="gesture-icon" style="color:#a855f7;">🤚</div>
+                <div class="gesture-meta">
+                  <strong>Giơ Bàn Tay bên PHẢI khung hình</strong>
+                  <span>Làn phải (C / SAI) — hoạt động cực nhạy kể cả khi ngồi sát laptop!</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Lean Guide -->
+            <div id="guide-lean" style="display:none; flex-direction:column; gap:10px;">
+              <div class="gesture-item" data-pose="left_out">
+                <div class="gesture-icon" style="color:#0ea5e9;">↖️</div>
+                <div class="gesture-meta">
+                  <strong>Nghiêng đầu / vai sang TRÁI</strong>
+                  <span>Đưa chấm xanh vào vùng TRÁI trên khung camera</span>
+                </div>
+              </div>
+              <div class="gesture-item" data-pose="neutral">
+                <div class="gesture-icon" style="color:#fbbf24;">⬆️</div>
+                <div class="gesture-meta">
+                  <strong>Ngồi / Đứng thẳng ở GIỮA</strong>
+                  <span>Xe chạy thẳng Làn Giữa (bấm "🎯 Căn giữa lại" nếu lệch)</span>
+                </div>
+              </div>
+              <div class="gesture-item" data-pose="right_out">
+                <div class="gesture-icon" style="color:#a855f7;">↗️</div>
+                <div class="gesture-meta">
+                  <strong>Nghiêng đầu / vai sang PHẢI</strong>
+                  <span>Đưa chấm xanh vào vùng PHẢI — cực nhạy cho đua né vật cản!</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="gesture-extra-note">
+              <strong>💡 Mẹo nhận diện chuẩn 100%:</strong> Đảm bảo camera thấy rõ <b>mặt và 2 vai</b>. Nếu ngồi gần máy tính trường, thử bật <b>Kiểu 2 (Nghiêng Người)</b> hoặc kéo thanh <b>Độ nhạy</b> sang trái! Luôn bấm được phím <b>1-4 / A-W-D / ← ↑ →</b> song song.
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700; color:#bae6fd; margin-bottom:6px;">
+            <span>🙌 Giơ hai tay lên cao ~2.5 giây hoặc bấm nút bên dưới để xuất phát</span>
+            <span id="hold-pct">0%</span>
+          </div>
+          <div class="hold-start-bar">
+            <div id="hold-start-fill" class="hold-start-fill"></div>
+          </div>
+        </div>
+
+        <div class="cal-footer">
+          <button id="btn-back-lobby" class="btn">⬅ Menu chính</button>
+          <button id="btn-start-race" class="btn btn-primary btn-lg">🚀 BẮT ĐẦU ĐUA NGAY</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 3: 3D RACE ==================== -->
+  <section id="screen-race" class="screen">
+    <canvas id="race-canvas"></canvas>
+
+    <div class="race-hud">
+      <!-- Top HUD Row -->
+      <div class="hud-top">
+        <div class="hud-left-card">
+          <div class="hud-logo">🔥 CYAN RACE AI</div>
+          <div class="hud-score-row">
+            <span style="font-size:12px; color:#94b3d4; font-weight:700;">ĐIỂM</span>
+            <span id="hud-score" class="hud-score-val">0</span>
+          </div>
+          <div id="hud-hearts" class="hud-hearts">❤️❤️❤️</div>
+          <div id="hud-powerups" class="hud-powerups"></div>
+        </div>
+
+        <!-- Center HUD: Quiz Card OR Arcade Telemetry -->
+        <div id="hud-question-card" class="hud-question-card">
+          <div id="hud-quiz-content">
+            <div class="q-meta-row">
+              <span id="hud-q-counter" class="q-counter">Câu 1 / 10</span>
+              <span id="hud-q-type" class="q-type-badge">🏁 3 Cổng Cổ Điển</span>
+            </div>
+            <div id="hud-q-text" class="q-text">Chuẩn bị xuất phát...</div>
+            <div id="lock-bar-wrap" class="lock-bar-wrap">
+              <span style="font-size:12px; font-weight:800; color:#86efac;">✋ Giữ tay để chốt:</span>
+              <div class="lock-bar-track"><div id="lock-bar-fill" class="lock-bar-fill"></div></div>
+            </div>
+          </div>
+
+          <div id="hud-arcade-content" style="display:none;">
+            <div class="arcade-telemetry">
+              <div class="tele-box">
+                <div id="tele-dist" class="tele-val" style="color:#00f0ff;">0m</div>
+                <div class="tele-lbl">QUÃNG ĐƯỜNG</div>
+              </div>
+              <div class="tele-box">
+                <div id="tele-kmh" class="tele-val" style="color:#34d399;">135</div>
+                <div class="tele-lbl">KM / GIỜ</div>
+              </div>
+              <div class="tele-box">
+                <div id="tele-coins" class="tele-val" style="color:#fbbf24;">0</div>
+                <div class="tele-lbl">XU NĂNG LƯỢNG</div>
+              </div>
+              <div class="tele-box">
+                <div id="tele-combo" class="tele-val" style="color:#c084fc;">x1</div>
+                <div class="tele-lbl">COMBO</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="hud-feedback" class="feedback-banner"></div>
+        </div>
+
+        <div class="hud-right-card">
+          <div id="hud-timer-section">
+            <div class="timer-row">
+              <span id="hud-timer-lbl" style="font-size:12px; font-weight:800; color:#94b3d4;">THỜI GIAN</span>
+              <span id="hud-timer-num" class="timer-num">15s</span>
+            </div>
+            <div class="timer-bar" style="margin-top:6px;">
+              <div id="hud-timer-fill" class="timer-bar-fill"></div>
+            </div>
+          </div>
+          <div class="hud-mini-btns">
+            <button id="btn-dash-now" class="btn btn-sm btn-primary" style="flex:1;" title="Chốt làn & lao qua cổng ngay (Space)">⚡ Chốt</button>
+            <button id="btn-mute-hud" class="btn btn-sm" title="Bật/tắt âm thanh">🔊</button>
+            <button id="btn-exit-race" class="btn btn-sm btn-danger" title="Thoát về menu">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom HUD Row -->
+      <div class="hud-bottom">
+        <div class="pip-cam">
+          <canvas id="pip-cam-canvas" width="320" height="240"></canvas>
+          <div class="pip-footer">
+            <span id="pip-pose-label">● Sẵn sàng</span>
+            <button id="btn-pip-eye" class="btn btn-sm" style="padding:2px 7px; font-size:11px;">👁</button>
+          </div>
+        </div>
+
+        <div id="lane-dock" class="lane-dock lanes-3"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 4: FINISH PODIUM ==================== -->
+  <section id="screen-finish" class="screen">
+    <div class="finish-wrap">
+      <div class="finish-card">
+        <div class="finish-hero">
+          <div id="finish-trophy" class="finish-trophy">🏆</div>
+          <div id="finish-title" class="finish-title">VỀ ĐÍCH!</div>
+          <div id="finish-rank" class="finish-rank-badge">🔥 HUYỀN THOẠI THANH HỎA</div>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <div id="stat-score" class="stat-val gold">0</div>
+            <div class="stat-lbl">Tổng Điểm</div>
+          </div>
+          <div class="stat-box">
+            <div id="stat-box-2" class="stat-val green">0 / 0</div>
+            <div id="stat-lbl-2" class="stat-lbl">Câu Chính Xác</div>
+          </div>
+          <div class="stat-box">
+            <div id="stat-box-3" class="stat-val cyan">0</div>
+            <div id="stat-lbl-3" class="stat-lbl">Chuỗi Streak Cao Nhất</div>
+          </div>
+          <div class="stat-box">
+            <div id="stat-box-4" class="stat-val">0s</div>
+            <div id="stat-lbl-4" class="stat-lbl">Thời Gian</div>
+          </div>
+        </div>
+
+        <div id="finish-review-wrap">
+          <div style="font-size:14px; font-weight:800; color:#bae6fd; margin-bottom:8px;">📋 Xem lại đáp án & giải thích</div>
+          <div id="finish-review-list" class="review-list"></div>
+        </div>
+
+        <div class="finish-actions">
+          <button id="btn-replay" class="btn btn-primary btn-lg">🔄 Đua Lại Ngay</button>
+          <button id="btn-finish-lobby" class="btn btn-lg">📚 Về Menu Chính</button>
+          <button id="btn-finish-studio" class="btn btn-ai btn-lg">✨ Tạo Bộ Câu Hỏi AI Mới</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MODAL: WAYGROUND x GEMINI PROMPT STUDIO ==================== -->
+  <div id="modal-studio" class="modal-backdrop">
+    <div class="studio-modal">
+      <div class="studio-header">
+        <div>
+          <div style="font-size:20px; font-weight:900; color:#fff;">✨ Prompt Studio: Tạo Bộ Câu Hỏi Kiểu Wayground × Gemini</div>
+          <div style="font-size:12.5px; color:#c4e6ff;">Không cần API Key • Dùng trực tiếp Gemini của bạn + đính kèm PDF/Word/Slide/Ảnh • Tự nhận diện 9 dạng câu hỏi!</div>
+        </div>
+        <button id="btn-close-studio" class="btn btn-sm btn-danger">✕ Đóng</button>
+      </div>
+
+      <div class="studio-steps">
+        <div class="step-pill"><strong>Bước 1:</strong> Nhập ý tưởng/chủ đề hoặc bật chế độ <b>Kèm File Tài Liệu</b>.</div>
+        <div class="step-pill"><strong>Bước 2:</strong> Bấm <b>Copy Prompt & Mở Gemini</b> (mở tab Gemini của chính bạn).</div>
+        <div class="step-pill"><strong>Bước 3:</strong> Dán Prompt vào Gemini (+ bấm <b>+</b> tải file PDF/Word/Ảnh nếu có) và gửi.</div>
+        <div class="step-pill"><strong>Bước 4:</strong> Copy kết quả từ Gemini, dán vào cột phải → <b>Tự nhận diện & Đua ngay!</b></div>
+      </div>
+
+      <div class="studio-body">
+        <!-- Left: Prompt Builder -->
+        <div class="studio-col">
+          <div class="panel-title">1️⃣ Thiết Kế Prompt Chuẩn Wayground</div>
+
+          <div class="mode-tabs">
+            <button id="tab-mode-idea" class="mode-tab active">💡 Từ Ý Tưởng / Chủ Đề</button>
+            <button id="tab-mode-file" class="mode-tab">📄 Kèm File Tài Liệu (PDF/Word/Ảnh)</button>
+          </div>
+
+          <div id="file-tip-box" class="gesture-extra-note" style="display:none;">
+            📎 <b>Mẹo đính kèm file trên Gemini:</b> Sau khi bấm <b>"Copy & Mở Gemini"</b>, bạn nhấn nút dấu <b>+</b> trong khung chat Gemini để tải lên file <b>PDF, DOCX, PPTX, TXT hoặc ảnh chụp trang sách</b>, rồi dán Prompt này vào và bấm Gửi!
+          </div>
+
+          <div class="field">
+            <label id="lbl-studio-topic" for="inp-studio-topic">Ý tưởng / Chủ đề bộ câu hỏi bạn mong muốn</label>
+            <textarea id="inp-studio-topic" class="textarea" rows="2" placeholder="VD: Ôn tập Khoa học lớp 5 về Dung dịch & Năng lượng, hoặc Lập trình Robotics, hoặc Từ vựng Tiếng Anh Unit 4..."></textarea>
+          </div>
+
+          <div class="settings-grid">
+            <div class="field">
+              <label for="inp-studio-count">Số câu hỏi: <span id="lbl-studio-count" style="color:var(--cyan);">10</span></label>
+              <input id="inp-studio-count" type="range" min="5" max="25" value="10" style="accent-color:var(--cyan);" />
+            </div>
+            <div class="field">
+              <label for="sel-studio-audience">Đối tượng / Cấp học</label>
+              <select id="sel-studio-audience" class="select">
+                <option value="Học sinh Tiểu học (vui nhộn, dễ hiểu)">Tiểu học</option>
+                <option value="Học sinh THCS (năng động, kích thích tư duy)" selected>THCS / Phổ thông</option>
+                <option value="Học sinh THPT / Thi đấu STEM Robotics">THPT / STEM</option>
+                <option value="Sinh viên / Chuyên sâu kỹ thuật">Đại học / Chuyên sâu</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="sel-studio-diff">Độ khó</label>
+              <select id="sel-studio-diff" class="select">
+                <option value="Tăng dần từ dễ đến khó (kết thúc bằng Boss)" selected>📈 Tăng dần từ dễ đến khó (Kiểu Game Show)</option>
+                <option value="Cơ bản, dễ tiếp cận, tạo hứng thú">🌱 Cơ bản / Ôn tập nhẹ</option>
+                <option value="Trung bình - Khá, có câu bẫy tư duy">⚡ Trung bình - Khá</option>
+                <option value="Thử thách cao, thi đấu phân loại">🔥 Thử thách cao / Thi đấu</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="toggle-row">
+            <span>🤖 Để Gemini tự động phân bổ thông minh các dạng câu hỏi</span>
+            <input id="chk-auto-mix" type="checkbox" checked />
+          </label>
+
+          <div id="type-selector-wrap">
+            <div style="font-size:12px; font-weight:700; color:var(--text-sub); margin-bottom:6px;">
+              Các dạng câu hỏi kiểu Quizizz / Blooket được tự nhận diện:
+            </div>
+            <div id="type-selector-grid" class="type-selector-grid"></div>
+          </div>
+
+          <div class="field">
+            <label>Prompt tự động tạo sẵn (bạn có thể chỉnh thêm nếu muốn)</label>
+            <textarea id="txt-generated-prompt" class="textarea prompt-preview" readonly></textarea>
+          </div>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button id="btn-copy-prompt" class="btn" style="flex:1;">📋 Copy Prompt</button>
+            <button id="btn-copy-open-gemini" class="btn btn-ai" style="flex:1.4;">🚀 Copy Prompt & Mở Gemini</button>
+          </div>
+        </div>
+
+        <!-- Right: Paste & Auto-Detect Parser -->
+        <div class="studio-col">
+          <div class="panel-head">
+            <div class="panel-title">2️⃣ Dán Kết Quả Gemini → Tự Nhận Diện</div>
+            <div style="display:flex; gap:6px;">
+              <button id="btn-load-sample-json" class="btn btn-sm">🧪 Dán mẫu thử</button>
+              <label class="btn btn-sm" style="cursor:pointer;">
+                📂 File .json
+                <input id="inp-upload-json" type="file" accept=".json,.txt" style="display:none;" />
+              </label>
+            </div>
+          </div>
+
+          <textarea id="txt-paste-gemini" class="textarea" rows="7" placeholder="Dán nguyên câu trả lời từ Gemini vào đây (có chữ mở đầu hay ```json ... ``` đều được — hệ thống tự lọc và tự nhận diện loại câu hỏi!)..."></textarea>
+
+          <div style="display:flex; gap:8px;">
+            <button id="btn-parse-gemini" class="btn btn-primary" style="flex:1;">🔍 Tự Động Nhận Diện & Kiểm Tra</button>
+            <button id="btn-clear-paste" class="btn btn-sm">Xóa</button>
+          </div>
+
+          <div id="parse-status" class="parse-status"></div>
+
+          <div id="parsed-deck-box" style="display:none; flex-direction:column; gap:10px;">
+            <div class="field">
+              <label for="inp-parsed-title">Tên bộ câu hỏi sau khi nhận diện</label>
+              <input id="inp-parsed-title" class="input" type="text" />
+            </div>
+            <div id="parsed-type-summary" class="type-chips"></div>
+            <div id="parsed-preview-list" class="parsed-preview-list"></div>
+            <div style="display:flex; gap:10px;">
+              <button id="btn-save-only" class="btn" style="flex:1;">💾 Lưu vào thư viện</button>
+              <button id="btn-save-and-play" class="btn btn-success" style="flex:1.5;">🏁 Lưu & Vào Đua Ngay!</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Local offline Three.js -->
+  <script src="./vendor/three.min.js"></script>
+  <!-- Main App ES Module (cache-busted v5) -->
+  <script type="module" src="./js/app.js?v=5"></script>
+</body>
+</html>
