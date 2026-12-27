@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cyan Race — Xe Đua Thông Thái AI</title>
-  <link rel="stylesheet" href="./css/styles.css?v=5" />
+  <link rel="stylesheet" href="./css/styles.css?v=6" />
 </head>
 <body>
   <div class="bg-aurora"></div>
@@ -133,8 +133,8 @@
                 </select>
               </div>
               <label class="toggle-row field full" id="row-auto-lock">
-                <span>✋ Giữ cử chỉ ~1.5s tự chốt & lao qua cổng (kiểu Quizizz)</span>
-                <input id="chk-auto-lock" type="checkbox" checked />
+                <span>✋ Tự chốt khi giữ cánh tay ~2s (tắt = hết giờ hoặc bấm Chốt mới qua cổng)</span>
+                <input id="chk-auto-lock" type="checkbox" />
               </label>
               <label class="toggle-row field full" id="row-chests">
                 <span>🎁 Rương Bí Ẩn Blooket (x2 điểm / Khiên / Hồi tim)</span>
@@ -169,7 +169,7 @@
             <div class="cal-title">🎥 Lái Xe Bằng Cử Chỉ — Căn Chỉnh Camera AI</div>
             <div id="cal-deck-label" style="font-size:13.5px; color:#7dd3fc; margin-top:3px;"></div>
           </div>
-          <div style="font-size:12.5px; color:#34d399; font-weight:700;">AI Nhận Diện Bàn Tay + Tư Thế (WASM 100% Offline • Không chớp)</div>
+          <div style="font-size:12.5px; color:#34d399; font-weight:700;">AI Nhận Diện Cánh Tay (1 Model Siêu Nhẹ • Mượt 60 FPS)</div>
         </div>
 
         <div class="cal-body">
@@ -203,27 +203,27 @@
               <button id="ctrl-mode-lean" class="mode-tab">🕺 Kiểu 2: Nghiêng Người / Vai</button>
             </div>
 
-            <!-- Arms / Hands Guide -->
+            <!-- Arms Guide -->
             <div id="guide-arms" style="display:flex; flex-direction:column; gap:10px;">
               <div class="gesture-item" data-pose="left_out">
-                <div class="gesture-icon" style="color:#0ea5e9;">✋</div>
+                <div class="gesture-icon" style="color:#0ea5e9;">⬅️</div>
                 <div class="gesture-meta">
-                  <strong>Giơ Bàn Tay bên TRÁI khung hình</strong>
-                  <span>Làn trái (A / ĐÚNG) — hiện khung xương tay xanh lá ngay lập tức!</span>
+                  <strong>Giang Cánh Tay Trái ngang vai</strong>
+                  <span>Làn trái (A / ĐÚNG) — tay thả lỏng sẽ KHÔNG bị nhận nhầm!</span>
                 </div>
               </div>
               <div class="gesture-item" data-pose="both_up">
                 <div class="gesture-icon" style="color:#fbbf24;">🙌</div>
                 <div class="gesture-meta">
-                  <strong>Giơ HAI BÀN TAY (hoặc 1 tay ở giữa)</strong>
-                  <span>Làn giữa (B) — giữ 2 tay ~2 giây để tự động xuất phát!</span>
+                  <strong>Giơ Hai Cánh Tay cao qua đầu</strong>
+                  <span>Làn giữa (B) — giữ ~2 giây để tự động xuất phát!</span>
                 </div>
               </div>
               <div class="gesture-item" data-pose="right_out">
-                <div class="gesture-icon" style="color:#a855f7;">🤚</div>
+                <div class="gesture-icon" style="color:#a855f7;">➡️</div>
                 <div class="gesture-meta">
-                  <strong>Giơ Bàn Tay bên PHẢI khung hình</strong>
-                  <span>Làn phải (C / SAI) — hoạt động cực nhạy kể cả khi ngồi sát laptop!</span>
+                  <strong>Giang Cánh Tay Phải ngang vai</strong>
+                  <span>Làn phải (C / SAI) — siêu nhẹ, chuẩn như Xe Đua Thông Thái!</span>
                 </div>
               </div>
             </div>
@@ -536,7 +536,7 @@
 
   <!-- Local offline Three.js -->
   <script src="./vendor/three.min.js"></script>
-  <!-- Main App ES Module (cache-busted v5) -->
-  <script type="module" src="./js/app.js?v=5"></script>
+  <!-- Main App ES Module (cache-busted v6) -->
+  <script type="module" src="./js/app.js?v=6"></script>
 </body>
 </html>

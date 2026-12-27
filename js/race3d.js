@@ -792,15 +792,17 @@ export class Race3DEngine {
     ctx.textBaseline = "middle";
     ctx.fillText(badge, 280, 46);
 
-    // Crisp bold white answer text
+    // Crisp HUGE bold white answer text (super readable from 3m away on a TV!)
     ctx.fillStyle = "#ffffff";
-    ctx.shadowColor = "rgba(0,0,0,0.45)";
-    ctx.shadowBlur = 8;
-    const lines = this.wrapText(ctx, text, 476, 36);
-    const fontSize = lines.length >= 3 ? 31 : 37;
+    ctx.shadowColor = "rgba(0,0,0,0.55)";
+    ctx.shadowBlur = 10;
+    const rawLen = String(text || "").trim().length;
+    const baseSize = rawLen <= 14 ? 54 : rawLen <= 26 ? 44 : 38;
+    const lines = this.wrapText(ctx, text, 488, baseSize);
+    const fontSize = lines.length >= 3 ? Math.min(baseSize, 36) : lines.length === 2 ? Math.min(baseSize, 44) : baseSize;
     ctx.font = `900 ${fontSize}px 'Segoe UI', system-ui, sans-serif`;
     const lineH = fontSize + 11;
-    const startY = 186 - ((lines.length - 1) * lineH) / 2;
+    const startY = 182 - ((lines.length - 1) * lineH) / 2;
     lines.forEach((line, idx) => {
       ctx.fillText(line, 280, startY + idx * lineH);
     });
@@ -934,8 +936,8 @@ export class Race3DEngine {
     const isBoss = question.type === "boss";
 
     const group = new THREE.Group();
-    const gateW = laneCount === 4 ? 3.15 : laneCount === 2 ? 5.3 : 4.15;
-    const gateH = 3.65;
+    const gateW = laneCount === 4 ? 3.25 : laneCount === 2 ? 5.8 : 4.35;
+    const gateH = 3.85;
 
     this.gateEntries = [];
 
@@ -962,24 +964,24 @@ export class Race3DEngine {
       curtain.position.set(0, gateH / 2, 0);
       sub.add(curtain);
 
-      // Big ultra-crisp glossy Answer Card mounted cleanly on top of archway!
+      // HUGE ultra-crisp glossy Answer Card mounted prominently on the archway!
       const tex = this.createGateTexture(p.badge, optText, p.gesture, p.css, p.light, isBoss);
-      const boardW = laneCount === 4 ? 3.35 : laneCount === 2 ? 5.4 : 4.3;
+      const boardW = laneCount === 4 ? 3.65 : laneCount === 2 ? 6.2 : 4.75;
       const boardH = boardW * (360 / 560);
       const board = new THREE.Mesh(
         new THREE.PlaneGeometry(boardW, boardH),
         new THREE.MeshBasicMaterial({ map: tex, transparent: true })
       );
-      board.position.set(0, gateH + boardH * 0.45, 0.72);
+      board.position.set(0, gateH + boardH * 0.36, 0.78);
       sub.add(board);
 
       group.add(sub);
       this.gateEntries.push({ group: sub, curtainMat, colorHex: accentHex });
     });
 
-    // Smoothly glide in from -78 to clear unobstructed reading distance (-26.5) below top HUD!
-    this.gateZ = -78;
-    this.gateHoldZ = -26.5;
+    // Hold closer (-18.5) so the HUGE sculpted answer portals fill the center view clearly!
+    this.gateZ = -74;
+    this.gateHoldZ = -18.5;
     this.gatePhase = "glide_in";
     group.position.z = this.gateZ;
     this.scene.add(group);
@@ -1034,8 +1036,8 @@ export class Race3DEngine {
       this.gateEntries.push({ group: sub, chest, colorHex: 0xfbbf24 });
     });
 
-    this.gateZ = -74;
-    this.gateHoldZ = -26.5;
+    this.gateZ = -70;
+    this.gateHoldZ = -19.5;
     this.gatePhase = "glide_in";
     group.position.z = this.gateZ;
     this.scene.add(group);

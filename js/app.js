@@ -6,11 +6,11 @@ import {
   loadLeaderboard,
   addLeaderboardEntry,
   clearLeaderboard
-} from "./decks.js?v=5";
-import { SoundFX } from "./sound.js?v=5";
-import { Race3DEngine, getGatePalette } from "./race3d.js?v=5";
-import { PoseController } from "./pose-engine.js?v=5";
-import { buildGeminiPrompt, parseGeminiOutput, SAMPLE_GEMINI_JSON } from "./prompt-studio.js?v=5";
+} from "./decks.js?v=6";
+import { SoundFX } from "./sound.js?v=6";
+import { Race3DEngine, getGatePalette } from "./race3d.js?v=6";
+import { PoseController } from "./pose-engine.js?v=6";
+import { buildGeminiPrompt, parseGeminiOutput, SAMPLE_GEMINI_JSON } from "./prompt-studio.js?v=6";
 
 // ==================== DIFFICULTY PRESETS (Easy / Normal / Hard) ====================
 const DIFFICULTY_PRESETS = {
@@ -69,7 +69,7 @@ const state = {
   maxHearts: 3,
   speedSetting: "auto",
   arcadeStartSpeed: 36,
-  autoLockGesture: true,
+  autoLockGesture: false,
   enableChests: true,
   keyboardOnly: false,
 
@@ -377,14 +377,14 @@ pose.onPoseChange = ({ pose: poseId, lane, label, holdProgress }) => {
       if (lane !== null) {
         selectLane(lane);
 
-        // Wait at least 1.2s after question appears before allowing hold-to-lock (prevents accidental instant trigger!)
-        if (state.autoLockGesture && poseId !== "neutral" && now - state.questionReadyMs > 1200) {
+        // Optional hold-to-lock (OFF by default so player is NEVER accidentally auto-submitted!)
+        if (state.autoLockGesture && poseId !== "neutral" && now - state.questionReadyMs > 1500) {
           if (state.gestureLockLane === lane) {
             const heldMs = now - state.gestureLockStartMs;
-            const pct = Math.min(100, Math.round((heldMs / 1500) * 100));
+            const pct = Math.min(100, Math.round((heldMs / 2000) * 100));
             $("lock-bar-wrap").classList.add("show");
             $("lock-bar-fill").style.width = `${pct}%`;
-            if (heldMs >= 1500) {
+            if (heldMs >= 2000) {
               triggerQuizDashThrough();
             }
           } else {
