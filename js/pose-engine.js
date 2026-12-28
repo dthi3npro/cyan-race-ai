@@ -139,7 +139,7 @@ export class PoseController {
       this.cachedPose = null;
       this.startLoop();
       if (modelOk) {
-        this.emitStatus("ready", "Sẵn sàng (v8) — Giơ tay qua vạch xanh để lái xe!");
+        this.emitStatus("ready", "Sẵn sàng (v9) — Giơ tay trái / 2 tay / tay phải qua vạch xanh!");
       }
       return true;
     } catch (err) {
@@ -328,46 +328,65 @@ export class PoseController {
     }
 
     const leanX = this.toScreenX(hasNose ? nose.x * 0.65 + centerX * 0.35 : centerX);
+    const noseScreenX = this.toScreenX(hasNose ? nose.x : centerX);
     const s = this.sensitivity;
 
-    // Clear visual trigger line: raising a hand above this line ALWAYS triggers!
+    // Clear visual trigger line: raising a hand above this line triggers!
     const triggerLineY = Math.max(0.25, Math.min(0.86, refY - 0.04 * scale * s));
 
-    // Evaluate each arm using highest visible wrist / index / pinky point!
-    const evalArm = (sh, el, wr, idxPt, pnkPt, outwardSign) => {
+    // SPATIAL NOSE-SIDE FILTER (v9):
+    // Fixes Pose hallucinating BOTH left & right wrists on top of 1 single raised hand in close-up laptop webcams!
+    // A raised hand point ONLY counts as LEFT if it is physically to the LEFT of the nose (sx < noseScreenX - 0.05),
+    // and ONLY counts as RIGHT if it is physically to the RIGHT of the nose (sx > noseScreenX + 0.05).
+    const collectRaisedPoint = (sh, el, wr, idxPt, pnkPt, outwardSign) => {
       const pts = [wr, idxPt, pnkPt].filter((p) => this.vis(p, 0.26) && p.y > 0.01 && p.y < 0.95);
-      if (pts.length === 0) {
-        return { up: false, out: false, active: false };
-      }
+      if (pts.length === 0) return null;
 
-      // Highest (smallest y) detected hand point
       let handPt = pts[0];
       for (const p of pts) {
         if (p.y < handPt.y) handPt = p;
       }
 
-      // Guard: if elbow is cleanly visible inside frame AND hand is clearly BELOW elbow, arm is hanging down!
+      // Reject downward-hanging arms when elbow is clearly visible above hand
       if (this.vis(el, 0.45) && el.y < 0.92 && handPt.y > el.y + 0.14 * scale) {
-        return { up: false, out: false, active: false };
+        return null;
       }
 
-      // 1. Hand raised ABOVE the trigger line (works seamlessly for close-up laptop & TV!)
       const up = handPt.y < triggerLineY;
-
-      // 2. Arm stretched horizontally sideways (for standing far from TV)
       const shX = this.vis(sh, 0.3) ? sh.x : centerX + outwardSign * scale * 0.5;
       const outScore = ((handPt.x - shX) * outwardSign) / scale;
-      const out = !up && outScore > 0.5 * s && handPt.y < refY + 0.18 * scale;
+      const out = !up && outScore > 0.48 * s && handPt.y < refY + 0.18 * scale;
 
-      return { up, out, active: up || out };
+      if (!up && !out) return null;
+      return { up, out, sx: this.toScreenX(handPt.x), y: handPt.y };
     };
 
-    const anatL = evalArm(lSh, lEl, lWr, lIdx, lPnk, bodyDir);
-    const anatR = evalArm(rSh, rEl, rWr, rIdx, rPnk, -bodyDir);
+    const pL = collectRaisedPoint(lSh, lEl, lWr, lIdx, lPnk, bodyDir);
+    const pR = collectRaisedPoint(rSh, rEl, rWr, rIdx, rPnk, -bodyDir);
 
-    const L = this.swapLR ? anatR : anatL;
-    const R = this.swapLR ? anatL : anatR;
-    const bothUp = L.up && R.up;
+    const activePts = [pL, pR].filter(Boolean);
+    const leftSidePts = activePts.filter((p) => p.sx < noseScreenX - 0.05);
+    const rightSidePts = activePts.filter((p) => p.sx > noseScreenX + 0.05);
+
+    const leftActive = leftSidePts.length > 0;
+    const rightActive = rightSidePts.length > 0;
+    const leftUp = leftSidePts.some((p) => p.up);
+    const rightUp = rightSidePts.some((p) => p.up);
+    const leftOut = leftSidePts.some((p) => p.out);
+    const rightOut = rightSidePts.some((p) => p.out);
+
+    // BOTH hands requires at least 1 raised point on LEFT of nose AND 1 on RIGHT of nose separated by >= 0.18!
+    let bothUp = false;
+    if (leftUp && rightUp) {
+      const minLeftX = Math.min(...leftSidePts.map((p) => p.sx));
+      const maxRightX = Math.max(...rightSidePts.map((p) => p.sx));
+      if (maxRightX - minLeftX >= 0.18) {
+        bothUp = true;
+      }
+    }
+
+    const L = { active: leftActive, up: leftUp, out: leftOut };
+    const R = { active: rightActive, up: rightUp, out: rightOut };
 
     // ---- MODE 2: LEAN ----
     if (this.controlMode === "lean") {
