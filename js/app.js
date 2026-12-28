@@ -6,11 +6,11 @@ import {
   loadLeaderboard,
   addLeaderboardEntry,
   clearLeaderboard
-} from "./decks.js?v=7";
-import { SoundFX } from "./sound.js?v=7";
-import { Race3DEngine, getGatePalette } from "./race3d.js?v=7";
-import { PoseController } from "./pose-engine.js?v=7";
-import { buildGeminiPrompt, parseGeminiOutput, SAMPLE_GEMINI_JSON } from "./prompt-studio.js?v=7";
+} from "./decks.js?v=8";
+import { SoundFX } from "./sound.js?v=8";
+import { Race3DEngine, getGatePalette } from "./race3d.js?v=8";
+import { PoseController } from "./pose-engine.js?v=8";
+import { buildGeminiPrompt, parseGeminiOutput, SAMPLE_GEMINI_JSON } from "./prompt-studio.js?v=8";
 
 // ==================== DIFFICULTY PRESETS (Easy / Normal / Hard) ====================
 const DIFFICULTY_PRESETS = {

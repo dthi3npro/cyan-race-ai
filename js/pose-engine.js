@@ -1,12 +1,12 @@
-// Accurate Single-Model Arm CV Controller v7 (MediaPipe PoseLandmarker FULL on WASM CPU)
-// - Uses ONLY 1 accurate model (pose_landmarker_full.task) at ~16 FPS -> light CPU, ZERO flicker, finds wrists even in baggy hoodies!
-// - Strictly rejects downward-hanging arms/elbows (fixes false triggers completely!).
-// - Cleanly detects: Left Arm (up or out) = A, Both Arms Up (shoulder/head level) = B, Right Arm (up or out) = C.
+// Accurate Single-Model Arm CV Controller v8 (MediaPipe PoseLandmarker FULL on WASM CPU)
+// - Works BOTH close-up at a laptop (even when shoulders are cut off at the bottom edge!) AND far away at a booth TV!
+// - Uses Nose/Ears fallback baseline when shoulders are near/below bottom of frame (fixes cropped-shoulder miss completely!).
+// - Draws a subtle horizontal threshold line on Calibration so you immediately see when your hand crosses into ACTIVE!
 
 const POSE_UPPER_CONNECTIONS = [
-  [11, 12], // shoulders
-  [11, 13], [13, 15], [15, 19], // left arm + hand
-  [12, 14], [14, 16], [16, 20]  // right arm + hand
+  [11, 12],
+  [11, 13], [13, 15], [15, 19],
+  [12, 14], [14, 16], [16, 20]
 ];
 
 export class PoseController {
@@ -33,7 +33,15 @@ export class PoseController {
     this.cachedPoseAt = 0;
 
     this.canvasTargets = [];
-    this.lastDetected = { pose: "neutral", lane: null, label: "Sẵn sàng", leanX: 0.5, leftActive: false, rightActive: false };
+    this.lastDetected = {
+      pose: "neutral",
+      lane: null,
+      label: "Sẵn sàng",
+      leanX: 0.5,
+      leftActive: false,
+      rightActive: false,
+      triggerLineY: 0.78
+    };
     this.stablePose = "neutral";
     this.candidateKey = "neutral:null";
     this.candidateFrames = 0;
@@ -45,7 +53,7 @@ export class PoseController {
 
   async initModels() {
     if (this.poseLandmarker) return true;
-    this.emitStatus("loading", "Đang nạp AI nhận diện Cánh Tay (Pose Full chính xác cao)...");
+    this.emitStatus("loading", "Đang nạp AI nhận diện Cánh Tay (Pose Full v8)...");
 
     try {
       let visionModule;
@@ -70,9 +78,9 @@ export class PoseController {
         baseOptions: { modelAssetPath: url, delegate: "CPU" },
         runningMode: "VIDEO",
         numPoses: 1,
-        minPoseDetectionConfidence: 0.4,
-        minPosePresenceConfidence: 0.4,
-        minTrackingConfidence: 0.4
+        minPoseDetectionConfidence: 0.35,
+        minPosePresenceConfidence: 0.35,
+        minTrackingConfidence: 0.35
       });
 
       const urls = [
@@ -92,7 +100,7 @@ export class PoseController {
 
       if (!this.poseLandmarker) throw new Error("Could not load PoseLandmarker");
 
-      this.emitStatus("ready", "AI Pose Full sẵn sàng — Nhận diện cánh tay siêu chuẩn!");
+      this.emitStatus("ready", "AI Pose Full v8 sẵn sàng!");
       return true;
     } catch (err) {
       console.error("[PoseController] Model init error:", err);
@@ -103,7 +111,7 @@ export class PoseController {
 
   async startCamera(videoEl) {
     this.videoEl = videoEl;
-    this.emitStatus("loading", "Đang mở webcam & nạp AI Pose Full...");
+    this.emitStatus("loading", "Đang mở webcam & nạp AI Pose Full v8...");
 
     const modelPromise = this.initModels();
 
@@ -131,7 +139,7 @@ export class PoseController {
       this.cachedPose = null;
       this.startLoop();
       if (modelOk) {
-        this.emitStatus("ready", "Sẵn sàng — Giơ tay trái / Giơ 2 tay / Giơ tay phải!");
+        this.emitStatus("ready", "Sẵn sàng (v8) — Giơ tay qua vạch xanh để lái xe!");
       }
       return true;
     } catch (err) {
@@ -214,13 +222,12 @@ export class PoseController {
       this.rafId = requestAnimationFrame(tick);
       if (!this.videoEl || this.videoEl.readyState < 2 || this.videoEl.videoWidth === 0) return;
 
-      // 16 FPS Pose Full inference (every 60ms) -> super light CPU + crisp accuracy!
       if (now - this.lastInferMs >= 60) {
         this.lastInferMs = now;
         this.runInference(now);
       }
 
-      const activePose = now - this.cachedPoseAt <= 300 ? this.cachedPose : null;
+      const activePose = now - this.cachedPoseAt <= 320 ? this.cachedPose : null;
       const detected = this.classify(activePose);
       this.lastDetected = detected;
       this.processStability(detected, now);
@@ -263,69 +270,100 @@ export class PoseController {
     return sx;
   }
 
-  vis(pt, min = 0.38) {
+  vis(pt, min = 0.28) {
     return pt && (pt.visibility === undefined || pt.visibility >= min);
   }
 
   classify(lm) {
-    if (!lm || !this.vis(lm[11], 0.35) || !this.vis(lm[12], 0.35)) {
-      return { pose: "neutral", lane: null, label: "Lùi nhẹ để thấy rõ 2 vai", leanX: 0.5, leftActive: false, rightActive: false };
+    if (!lm) {
+      return { pose: "neutral", lane: null, label: "Đứng/ngồi vào khung hình", leanX: 0.5, leftActive: false, rightActive: false, triggerLineY: 0.78 };
     }
 
     const nose = lm[0];
+    const lEar = lm[7];
+    const rEar = lm[8];
     const lSh = lm[11];
     const rSh = lm[12];
     const lEl = lm[13];
     const rEl = lm[14];
     const lWr = lm[15];
     const rWr = lm[16];
+    const lPnk = lm[17];
+    const rPnk = lm[18];
     const lIdx = lm[19];
     const rIdx = lm[20];
 
-    const rawDx = lSh.x - rSh.x;
-    const bodyDir = rawDx >= 0 ? 1 : -1;
-    const shW = Math.max(0.08, Math.hypot(rawDx, lSh.y - rSh.y));
-    const scale = Math.max(0.09, Math.min(shW, 0.30));
+    const hasNose = this.vis(nose, 0.35);
+    const hasLSh = this.vis(lSh, 0.35) && lSh.y < 0.94;
+    const hasRSh = this.vis(rSh, 0.35) && rSh.y < 0.94;
+
+    if (!hasNose && !hasLSh && !hasRSh) {
+      return { pose: "neutral", lane: null, label: "Đưa mặt & tay vào khung hình", leanX: 0.5, leftActive: false, rightActive: false, triggerLineY: 0.78 };
+    }
+
+    // Adaptive reference baseline (works EVEN when shoulders are cut off at bottom edge of laptop webcam!)
+    let centerX = 0.5;
+    let refY = 0.82;
+    let scale = 0.22;
+    let bodyDir = 1;
+
+    if (hasLSh && hasRSh) {
+      const rawDx = lSh.x - rSh.x;
+      bodyDir = rawDx >= 0 ? 1 : -1;
+      const shW = Math.max(0.08, Math.hypot(rawDx, lSh.y - rSh.y));
+      centerX = (lSh.x + rSh.x) * 0.5;
+      refY = (lSh.y + rSh.y) * 0.5;
+      scale = Math.max(0.09, Math.min(shW, 0.28));
+    } else if (hasNose) {
+      centerX = nose.x;
+      const earW = this.vis(lEar, 0.3) && this.vis(rEar, 0.3)
+        ? Math.max(0.08, Math.hypot(lEar.x - rEar.x, lEar.y - rEar.y))
+        : 0.16;
+      // Place shoulder reference cleanly below nose/chin, clamped inside visible frame!
+      refY = Math.min(0.86, nose.y + earW * 0.95);
+      scale = Math.max(0.14, earW * 1.4);
+      if (this.vis(lEar, 0.3) && this.vis(rEar, 0.3)) {
+        bodyDir = lEar.x - rEar.x >= 0 ? 1 : -1;
+      }
+    }
+
+    const leanX = this.toScreenX(hasNose ? nose.x * 0.65 + centerX * 0.35 : centerX);
     const s = this.sensitivity;
 
-    const rawCenter = nose && this.vis(nose, 0.4)
-      ? nose.x * 0.55 + ((lSh.x + rSh.x) / 2) * 0.45
-      : (lSh.x + rSh.x) / 2;
-    const leanX = this.toScreenX(rawCenter);
+    // Clear visual trigger line: raising a hand above this line ALWAYS triggers!
+    const triggerLineY = Math.max(0.25, Math.min(0.86, refY - 0.04 * scale * s));
 
-    // STRICT WRIST/HAND-BASED ARM EVALUATOR:
-    // - NEVER triggers on drooping/downward-pointing elbows!
-    // - Uses wrist (15/16) & index finger (19/20) from Pose Full.
-    const evalArm = (sh, el, wr, idxPt, outwardSign) => {
-      const wrOk = this.vis(wr, 0.4) && wr.y < 0.97;
-      const idxOk = this.vis(idxPt, 0.4) && idxPt.y < 0.97;
-      if (!wrOk && !idxOk) {
-        return { up: false, out: false, active: false, upScore: -1, outScore: 0 };
+    // Evaluate each arm using highest visible wrist / index / pinky point!
+    const evalArm = (sh, el, wr, idxPt, pnkPt, outwardSign) => {
+      const pts = [wr, idxPt, pnkPt].filter((p) => this.vis(p, 0.26) && p.y > 0.01 && p.y < 0.95);
+      if (pts.length === 0) {
+        return { up: false, out: false, active: false };
       }
 
-      // Take the higher (smaller y) of wrist or index finger — catches hands raised next to face reliably!
-      const handPt = wrOk && idxOk ? (idxPt.y < wr.y ? idxPt : wr) : wrOk ? wr : idxPt;
-      const elOk = this.vis(el, 0.4);
-
-      // Guard: if hand is clearly BELOW elbow (arm hanging down), it is NEVER raised or stretched!
-      if (elOk && handPt.y > el.y + 0.12 * scale) {
-        return { up: false, out: false, active: false, upScore: -1, outScore: 0 };
+      // Highest (smallest y) detected hand point
+      let handPt = pts[0];
+      for (const p of pts) {
+        if (p.y < handPt.y) handPt = p;
       }
 
-      const upScore = (sh.y - handPt.y) / scale; // > 0 means ABOVE shoulder!
-      const outScore = ((handPt.x - sh.x) * outwardSign) / scale; // > 0 means OUTWARD!
+      // Guard: if elbow is cleanly visible inside frame AND hand is clearly BELOW elbow, arm is hanging down!
+      if (this.vis(el, 0.45) && el.y < 0.92 && handPt.y > el.y + 0.14 * scale) {
+        return { up: false, out: false, active: false };
+      }
 
-      // Raised UP: hand clearly above shoulder line (e.g., at neck/chin/face/head level!)
-      const up = upScore > 0.18 * s;
+      // 1. Hand raised ABOVE the trigger line (works seamlessly for close-up laptop & TV!)
+      const up = handPt.y < triggerLineY;
 
-      // Stretched OUT sideways: hand extended well past shoulder at roughly shoulder height
-      const out = !up && outScore > 0.55 * s && upScore > -0.22 && upScore <= 0.25;
+      // 2. Arm stretched horizontally sideways (for standing far from TV)
+      const shX = this.vis(sh, 0.3) ? sh.x : centerX + outwardSign * scale * 0.5;
+      const outScore = ((handPt.x - shX) * outwardSign) / scale;
+      const out = !up && outScore > 0.5 * s && handPt.y < refY + 0.18 * scale;
 
-      return { up, out, active: up || out, upScore, outScore };
+      return { up, out, active: up || out };
     };
 
-    const anatL = evalArm(lSh, lEl, lWr, lIdx, bodyDir);
-    const anatR = evalArm(rSh, rEl, rWr, rIdx, -bodyDir);
+    const anatL = evalArm(lSh, lEl, lWr, lIdx, lPnk, bodyDir);
+    const anatR = evalArm(rSh, rEl, rWr, rIdx, rPnk, -bodyDir);
 
     const L = this.swapLR ? anatR : anatL;
     const R = this.swapLR ? anatL : anatR;
@@ -334,28 +372,28 @@ export class PoseController {
     // ---- MODE 2: LEAN ----
     if (this.controlMode === "lean") {
       if (bothUp) {
-        return { pose: "both_up", lane: 1, label: "🙌 Hai tay giơ lên!", leanX, leftActive: true, rightActive: true };
+        return { pose: "both_up", lane: 1, label: "🙌 Hai tay giơ lên!", leanX, leftActive: true, rightActive: true, triggerLineY };
       }
       const dz = 0.08 * s;
       const delta = leanX - this.leanCenterX;
 
       if (this.laneMode === 2) {
-        if (delta < -0.045) return { pose: "left_out", lane: 0, label: "⬅ Nghiêng TRÁI → ĐÚNG", leanX, leftActive: true, rightActive: false };
-        if (delta > 0.045) return { pose: "right_out", lane: 1, label: "➡ Nghiêng PHẢI → SAI", leanX, leftActive: false, rightActive: true };
-        return { pose: "neutral", lane: null, label: "Nghiêng trái hoặc phải", leanX, leftActive: false, rightActive: false };
+        if (delta < -0.045) return { pose: "left_out", lane: 0, label: "⬅ Nghiêng TRÁI → ĐÚNG", leanX, leftActive: true, rightActive: false, triggerLineY };
+        if (delta > 0.045) return { pose: "right_out", lane: 1, label: "➡ Nghiêng PHẢI → SAI", leanX, leftActive: false, rightActive: true, triggerLineY };
+        return { pose: "neutral", lane: null, label: "Nghiêng trái hoặc phải", leanX, leftActive: false, rightActive: false, triggerLineY };
       }
       if (this.laneMode === 4) {
-        if (delta < -dz * 1.35) return { pose: "left_out", lane: 0, label: "⬅ Làn A", leanX, leftActive: true, rightActive: false };
-        if (delta < 0) return { pose: "left_up", lane: 1, label: "↖ Làn B", leanX, leftActive: true, rightActive: false };
-        if (delta < dz * 1.35) return { pose: "right_up", lane: 2, label: "↗ Làn C", leanX, leftActive: false, rightActive: true };
-        return { pose: "right_out", lane: 3, label: "➡ Làn D", leanX, leftActive: false, rightActive: true };
+        if (delta < -dz * 1.35) return { pose: "left_out", lane: 0, label: "⬅ Làn A", leanX, leftActive: true, rightActive: false, triggerLineY };
+        if (delta < 0) return { pose: "left_up", lane: 1, label: "↖ Làn B", leanX, leftActive: true, rightActive: false, triggerLineY };
+        if (delta < dz * 1.35) return { pose: "right_up", lane: 2, label: "↗ Làn C", leanX, leftActive: false, rightActive: true, triggerLineY };
+        return { pose: "right_out", lane: 3, label: "➡ Làn D", leanX, leftActive: false, rightActive: true, triggerLineY };
       }
-      if (delta < -dz) return { pose: "left_out", lane: 0, label: "⬅ Nghiêng TRÁI", leanX, leftActive: true, rightActive: false };
-      if (delta > dz) return { pose: "right_out", lane: 2, label: "➡ Nghiêng PHẢI", leanX, leftActive: false, rightActive: true };
-      return { pose: "neutral", lane: 1, label: "▲ Làn GIỮA", leanX, leftActive: false, rightActive: false };
+      if (delta < -dz) return { pose: "left_out", lane: 0, label: "⬅ Nghiêng TRÁI", leanX, leftActive: true, rightActive: false, triggerLineY };
+      if (delta > dz) return { pose: "right_out", lane: 2, label: "➡ Nghiêng PHẢI", leanX, leftActive: false, rightActive: true, triggerLineY };
+      return { pose: "neutral", lane: 1, label: "▲ Làn GIỮA", leanX, leftActive: false, rightActive: false, triggerLineY };
     }
 
-    // ---- MODE 1: FULL ARM GESTURES ----
+    // ---- MODE 1: ARM GESTURES ----
     if (bothUp) {
       return {
         pose: "both_up",
@@ -363,25 +401,25 @@ export class PoseController {
         label: "🙌 Hai tay giơ lên → Làn B",
         leanX,
         leftActive: true,
-        rightActive: true
+        rightActive: true,
+        triggerLineY
       };
     }
 
     if (this.laneMode === 2) {
-      if (L.active && !R.active) return { pose: "left_out", lane: 0, label: "⬅ Tay TRÁI → ĐÚNG", leanX, leftActive: true, rightActive: false };
-      if (R.active && !L.active) return { pose: "right_out", lane: 1, label: "➡ Tay PHẢI → SAI", leanX, leftActive: false, rightActive: true };
+      if (L.active && !R.active) return { pose: "left_out", lane: 0, label: "⬅ Tay TRÁI → ĐÚNG", leanX, leftActive: true, rightActive: false, triggerLineY };
+      if (R.active && !L.active) return { pose: "right_out", lane: 1, label: "➡ Tay PHẢI → SAI", leanX, leftActive: false, rightActive: true, triggerLineY };
     } else if (this.laneMode === 4) {
-      if (L.out && !R.active) return { pose: "left_out", lane: 0, label: "⬅ Tay trái ngang → A", leanX, leftActive: true, rightActive: false };
-      if (L.up && !R.active) return { pose: "left_up", lane: 1, label: "☝ Tay trái giơ lên → B", leanX, leftActive: true, rightActive: false };
-      if (R.up && !L.active) return { pose: "right_up", lane: 2, label: "☝ Tay phải giơ lên → C", leanX, leftActive: false, rightActive: true };
-      if (R.out && !L.active) return { pose: "right_out", lane: 3, label: "➡ Tay phải ngang → D", leanX, leftActive: false, rightActive: true };
+      if (L.out && !R.active) return { pose: "left_out", lane: 0, label: "⬅ Tay trái ngang → A", leanX, leftActive: true, rightActive: false, triggerLineY };
+      if (L.up && !R.active) return { pose: "left_up", lane: 1, label: "☝ Tay trái giơ lên → B", leanX, leftActive: true, rightActive: false, triggerLineY };
+      if (R.up && !L.active) return { pose: "right_up", lane: 2, label: "☝ Tay phải giơ lên → C", leanX, leftActive: false, rightActive: true, triggerLineY };
+      if (R.out && !L.active) return { pose: "right_out", lane: 3, label: "➡ Tay phải ngang → D", leanX, leftActive: false, rightActive: true, triggerLineY };
     } else {
-      // 3-lane classic (A / B / C): 1 left arm raised/out = A, both arms raised = B, 1 right arm raised/out = C!
-      if (L.active && !R.active) return { pose: "left_out", lane: 0, label: "⬅ Tay TRÁI → Làn A", leanX, leftActive: true, rightActive: false };
-      if (R.active && !L.active) return { pose: "right_out", lane: 2, label: "➡ Tay PHẢI → Làn C", leanX, leftActive: false, rightActive: true };
+      if (L.active && !R.active) return { pose: "left_out", lane: 0, label: "⬅ Tay TRÁI → Làn A", leanX, leftActive: true, rightActive: false, triggerLineY };
+      if (R.active && !L.active) return { pose: "right_out", lane: 2, label: "➡ Tay PHẢI → Làn C", leanX, leftActive: false, rightActive: true, triggerLineY };
     }
 
-    return { pose: "neutral", lane: null, label: "Sẵn sàng", leanX, leftActive: false, rightActive: false };
+    return { pose: "neutral", lane: null, label: "Sẵn sàng", leanX, leftActive: false, rightActive: false, triggerLineY };
   }
 
   processStability(detected, now) {
@@ -443,13 +481,12 @@ export class PoseController {
       }
       ctx.drawImage(this.videoEl, 0, 0, w, h);
 
-      // Draw crisp Arm + Hand Skeleton (Left = Cyan, Right = Purple, Active = Bright Neon Green!)
       if (poseLm) {
         ctx.lineCap = "round";
         for (const [a, b] of POSE_UPPER_CONNECTIONS) {
           const p1 = poseLm[a];
           const p2 = poseLm[b];
-          if (!this.vis(p1, 0.35) || !this.vis(p2, 0.35)) continue;
+          if (!this.vis(p1, 0.25) || !this.vis(p2, 0.25)) continue;
           const isLeft = a === 11 || a === 13 || a === 15;
           const isRight = a === 12 || a === 14 || a === 16;
           const active = (isLeft && detected.leftActive) || (isRight && detected.rightActive);
@@ -464,7 +501,7 @@ export class PoseController {
 
         [11, 12, 13, 14, 15, 16, 19, 20].forEach((idx) => {
           const p = poseLm[idx];
-          if (!this.vis(p, 0.38)) return;
+          if (!this.vis(p, 0.26)) return;
           const isHand = idx === 15 || idx === 16 || idx === 19 || idx === 20;
           ctx.fillStyle = isHand ? "#fbbf24" : "#ffffff";
           ctx.beginPath();
@@ -477,7 +514,18 @@ export class PoseController {
       }
       ctx.restore();
 
-      if (this.controlMode === "lean") {
+      // Visual horizontal trigger line in Arm mode (raise hand ABOVE this line to trigger!)
+      if (this.controlMode === "arms" && detected && typeof detected.triggerLineY === "number") {
+        const ly = detected.triggerLineY * h;
+        ctx.strokeStyle = "rgba(34, 255, 136, 0.48)";
+        ctx.setLineDash([8, 6]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, ly);
+        ctx.lineTo(w, ly);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (this.controlMode === "lean") {
         const dz = 0.08 * this.sensitivity;
         const leftLine = Math.max(0.12, this.leanCenterX - dz) * w;
         const rightLine = Math.min(0.88, this.leanCenterX + dz) * w;
