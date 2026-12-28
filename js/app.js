@@ -6,11 +6,11 @@ import {
   loadLeaderboard,
   addLeaderboardEntry,
   clearLeaderboard
-} from "./decks.js?v=6";
-import { SoundFX } from "./sound.js?v=6";
-import { Race3DEngine, getGatePalette } from "./race3d.js?v=6";
-import { PoseController } from "./pose-engine.js?v=6";
-import { buildGeminiPrompt, parseGeminiOutput, SAMPLE_GEMINI_JSON } from "./prompt-studio.js?v=6";
+} from "./decks.js?v=7";
+import { SoundFX } from "./sound.js?v=7";
+import { Race3DEngine, getGatePalette } from "./race3d.js?v=7";
+import { PoseController } from "./pose-engine.js?v=7";
+import { buildGeminiPrompt, parseGeminiOutput, SAMPLE_GEMINI_JSON } from "./prompt-studio.js?v=7";
 
 // ==================== DIFFICULTY PRESETS (Easy / Normal / Hard) ====================
 const DIFFICULTY_PRESETS = {
@@ -69,7 +69,7 @@ const state = {
   maxHearts: 3,
   speedSetting: "auto",
   arcadeStartSpeed: 36,
-  autoLockGesture: false,
+  autoLockGesture: true,
   enableChests: true,
   keyboardOnly: false,
 
@@ -88,9 +88,10 @@ const state = {
   reviewLog: [],
   raceStartMs: 0,
 
-  // Calm Quizizz Hold-to-Lock state (hold clear gesture for 1.5s to dash through portal!)
+  // Calm 3-second Hold-to-Confirm Lock state (hold raised arm for 3.0s to lock & dash!)
   gestureLockLane: null,
   gestureLockStartMs: 0,
+  gestureLockBeepStep: -1,
   questionReadyMs: 0,
 
   // Arcade Free-Drive state
@@ -377,21 +378,35 @@ pose.onPoseChange = ({ pose: poseId, lane, label, holdProgress }) => {
       if (lane !== null) {
         selectLane(lane);
 
-        // Optional hold-to-lock (OFF by default so player is NEVER accidentally auto-submitted!)
-        if (state.autoLockGesture && poseId !== "neutral" && now - state.questionReadyMs > 1500) {
+        // 3.0-second Hold-to-Confirm Timer: only runs while actively holding a raised arm pose!
+        // Dropping arms or switching lanes immediately resets the 3s timer.
+        if (state.autoLockGesture && poseId !== "neutral" && now - state.questionReadyMs > 1000) {
+          const LOCK_MS = 3000;
+          const laneNames = race3d.laneCount === 2 ? ["ĐÚNG", "SAI"] : ["A", "B", "C", "D"];
           if (state.gestureLockLane === lane) {
             const heldMs = now - state.gestureLockStartMs;
-            const pct = Math.min(100, Math.round((heldMs / 2000) * 100));
+            const remainSec = Math.max(0, (LOCK_MS - heldMs) / 1000);
+            const pct = Math.min(100, Math.round((heldMs / LOCK_MS) * 100));
             $("lock-bar-wrap").classList.add("show");
+            $("lock-bar-label").textContent = `⏱️ Đang chốt cổng ${laneNames[lane] || lane + 1}: giữ thêm ${remainSec.toFixed(1)}s`;
             $("lock-bar-fill").style.width = `${pct}%`;
-            if (heldMs >= 2000) {
+
+            const beepStep = Math.floor(heldMs / 1000);
+            if (beepStep > state.gestureLockBeepStep && beepStep < 3) {
+              state.gestureLockBeepStep = beepStep;
+              sound.playHoldBeep(beepStep);
+            }
+
+            if (heldMs >= LOCK_MS) {
               triggerQuizDashThrough();
             }
           } else {
             state.gestureLockLane = lane;
             state.gestureLockStartMs = now;
+            state.gestureLockBeepStep = 0;
             $("lock-bar-wrap").classList.add("show");
-            $("lock-bar-fill").style.width = "4%";
+            $("lock-bar-label").textContent = `⏱️ Đang chốt cổng ${laneNames[lane] || lane + 1}: giữ thêm 3.0s`;
+            $("lock-bar-fill").style.width = "3%";
           }
         }
       } else {
@@ -404,6 +419,7 @@ pose.onPoseChange = ({ pose: poseId, lane, label, holdProgress }) => {
 function resetGestureLock() {
   state.gestureLockLane = null;
   state.gestureLockStartMs = 0;
+  state.gestureLockBeepStep = -1;
   $("lock-bar-wrap").classList.remove("show");
   $("lock-bar-fill").style.width = "0%";
 }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cyan Race — Xe Đua Thông Thái AI</title>
-  <link rel="stylesheet" href="./css/styles.css?v=6" />
+  <link rel="stylesheet" href="./css/styles.css?v=7" />
 </head>
 <body>
   <div class="bg-aurora"></div>
@@ -133,8 +133,8 @@
                 </select>
               </div>
               <label class="toggle-row field full" id="row-auto-lock">
-                <span>✋ Tự chốt khi giữ cánh tay ~2s (tắt = hết giờ hoặc bấm Chốt mới qua cổng)</span>
-                <input id="chk-auto-lock" type="checkbox" />
+                <span>⏱️ Giữ tay 3 giây để chốt đáp án & lao qua cổng</span>
+                <input id="chk-auto-lock" type="checkbox" checked />
               </label>
               <label class="toggle-row field full" id="row-chests">
                 <span>🎁 Rương Bí Ẩn Blooket (x2 điểm / Khiên / Hồi tim)</span>
@@ -303,7 +303,7 @@
             </div>
             <div id="hud-q-text" class="q-text">Chuẩn bị xuất phát...</div>
             <div id="lock-bar-wrap" class="lock-bar-wrap">
-              <span style="font-size:12px; font-weight:800; color:#86efac;">✋ Giữ tay để chốt:</span>
+              <span id="lock-bar-label" style="font-size:13px; font-weight:900; color:#86efac;">⏱️ Giữ tay chốt đáp án: 3.0s</span>
               <div class="lock-bar-track"><div id="lock-bar-fill" class="lock-bar-fill"></div></div>
             </div>
           </div>
@@ -536,7 +536,7 @@
 
   <!-- Local offline Three.js -->
   <script src="./vendor/three.min.js"></script>
-  <!-- Main App ES Module (cache-busted v6) -->
-  <script type="module" src="./js/app.js?v=6"></script>
+  <!-- Main App ES Module (cache-busted v7) -->
+  <script type="module" src="./js/app.js?v=7"></script>
 </body>
 </html>
