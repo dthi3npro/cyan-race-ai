@@ -1,6 +1,6 @@
 // Wayground-style Prompt Studio (for user's own Gemini) + Smart Auto-Detect Question Parser
 
-import { QUESTION_TYPES } from "./decks.js?v=10";
+import { QUESTION_TYPES } from "./decks.js?v=11";
 
 export function buildGeminiPrompt(config) {
   const {

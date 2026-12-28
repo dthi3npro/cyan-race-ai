@@ -6,11 +6,11 @@ import {
   loadLeaderboard,
   addLeaderboardEntry,
   clearLeaderboard
-} from "./decks.js?v=10";
-import { SoundFX } from "./sound.js?v=10";
-import { Race3DEngine, getGatePalette } from "./race3d.js?v=10";
-import { PoseController } from "./pose-engine.js?v=10";
-import { buildGeminiPrompt, parseGeminiOutput, SAMPLE_GEMINI_JSON } from "./prompt-studio.js?v=10";
+} from "./decks.js?v=11";
+import { SoundFX } from "./sound.js?v=11";
+import { Race3DEngine, getGatePalette } from "./race3d.js?v=11";
+import { PoseController } from "./pose-engine.js?v=11";
+import { buildGeminiPrompt, parseGeminiOutput, SAMPLE_GEMINI_JSON } from "./prompt-studio.js?v=11";
 
 // ==================== DIFFICULTY PRESETS (Easy / Normal / Hard) ====================
 const DIFFICULTY_PRESETS = {
@@ -289,13 +289,12 @@ function renderLeaderboard() {
 // ==================== CALIBRATION & POSE HOOKS ====================
 function setCalibrationControlMode(ctrlMode) {
   pose.setControlMode(ctrlMode);
-  $("ctrl-mode-hands").classList.toggle("active", ctrlMode === "hands");
-  $("ctrl-mode-arms").classList.toggle("active", ctrlMode === "arms");
-  $("ctrl-mode-lean").classList.toggle("active", ctrlMode === "lean");
-  $("guide-hands").style.display = ctrlMode === "hands" ? "flex" : "none";
-  $("guide-arms").style.display = ctrlMode === "arms" ? "flex" : "none";
-  $("guide-lean").style.display = ctrlMode === "lean" ? "flex" : "none";
-  $("btn-recenter-lean").style.display = ctrlMode === "lean" ? "inline-flex" : "none";
+  const isLean = ctrlMode === "lean";
+  $("ctrl-mode-arms").classList.toggle("active", !isLean);
+  $("ctrl-mode-lean").classList.toggle("active", isLean);
+  $("guide-arms").style.display = isLean ? "none" : "flex";
+  $("guide-lean").style.display = isLean ? "flex" : "none";
+  $("btn-recenter-lean").style.display = isLean ? "inline-flex" : "none";
 }
 
 async function enterCalibration() {
@@ -317,7 +316,7 @@ async function enterCalibration() {
   } else {
     const deck = getSelectedDeck();
     $("cal-deck-label").textContent = `Chế độ Đố Vui (${preset.label}): ${deck.title} (${deck.questions.length} câu)`;
-    setCalibrationControlMode("hands");
+    setCalibrationControlMode("arms");
   }
 
   $("hold-start-fill").style.width = "0%";
@@ -1247,7 +1246,6 @@ function wireEvents() {
     showScreen("lobby");
   });
 
-  $("ctrl-mode-hands").addEventListener("click", () => setCalibrationControlMode("hands"));
   $("ctrl-mode-arms").addEventListener("click", () => setCalibrationControlMode("arms"));
   $("ctrl-mode-lean").addEventListener("click", () => setCalibrationControlMode("lean"));
   $("btn-recenter-lean").addEventListener("click", () => {
