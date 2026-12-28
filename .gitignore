@@ -1,4 +1,3 @@
 __pycache__/
 *.pyc
-vendor/mediapipe/hand_landmarker.task
 vendor/mediapipe/pose_landmarker_lite.task

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cyan Race — Xe Đua Thông Thái AI</title>
-  <link rel="stylesheet" href="./css/styles.css?v=9" />
+  <link rel="stylesheet" href="./css/styles.css?v=10" />
 </head>
 <body>
   <div class="bg-aurora"></div>
@@ -197,14 +197,40 @@
           </div>
 
           <div class="gesture-guides">
-            <!-- Control Mode Toggle -->
-            <div class="mode-tabs">
-              <button id="ctrl-mode-arms" class="mode-tab active">🙌 Kiểu 1: Giơ / Giang Tay</button>
-              <button id="ctrl-mode-lean" class="mode-tab">🕺 Kiểu 2: Nghiêng Người / Vai</button>
+            <!-- 3 Dedicated Single-Model Control Modes -->
+            <div class="mode-tabs" style="grid-template-columns: repeat(3, 1fr);">
+              <button id="ctrl-mode-hands" class="mode-tab active">✋ Ngồi PC (Bàn Tay)</button>
+              <button id="ctrl-mode-arms" class="mode-tab">🙆 Đứng TV (Cánh Tay)</button>
+              <button id="ctrl-mode-lean" class="mode-tab">🕺 Nghiêng Người</button>
             </div>
 
-            <!-- Arms Guide -->
-            <div id="guide-arms" style="display:flex; flex-direction:column; gap:10px;">
+            <!-- Hands Guide (Default for PC/Laptop!) -->
+            <div id="guide-hands" style="display:flex; flex-direction:column; gap:10px;">
+              <div class="gesture-item" data-pose="left_out">
+                <div class="gesture-icon" style="color:#0ea5e9;">✋</div>
+                <div class="gesture-meta">
+                  <strong>Giơ 1 bàn tay bên TRÁI khung cam</strong>
+                  <span>Làn A (Trái) — hiện khung 21 khớp tay xanh lá chuẩn 100%!</span>
+                </div>
+              </div>
+              <div class="gesture-item" data-pose="both_up">
+                <div class="gesture-icon" style="color:#fbbf24;">🙌</div>
+                <div class="gesture-meta">
+                  <strong>Giơ CẢ 2 BÀN TAY (1 trái + 1 phải)</strong>
+                  <span>Làn B (Giữa) — giữ ~2.5s để xuất phát; hạ tay = đứng yên!</span>
+                </div>
+              </div>
+              <div class="gesture-item" data-pose="right_out">
+                <div class="gesture-icon" style="color:#a855f7;">🤚</div>
+                <div class="gesture-meta">
+                  <strong>Giơ 1 bàn tay bên PHẢI khung cam</strong>
+                  <span>Làn C (Phải) — giữ 3 giây trong trận để chốt cổng!</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Arms Guide (For Standing Far in Front of Booth TV!) -->
+            <div id="guide-arms" style="display:none; flex-direction:column; gap:10px;">
               <div class="gesture-item" data-pose="left_out">
                 <div class="gesture-icon" style="color:#0ea5e9;">⬅️</div>
                 <div class="gesture-meta">
@@ -536,7 +562,7 @@
 
   <!-- Local offline Three.js -->
   <script src="./vendor/three.min.js"></script>
-  <!-- Main App ES Module (cache-busted v9) -->
-  <script type="module" src="./js/app.js?v=9"></script>
+  <!-- Main App ES Module (cache-busted v10) -->
+  <script type="module" src="./js/app.js?v=10"></script>
 </body>
 </html>
